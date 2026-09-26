@@ -11,7 +11,9 @@ metadata:
 
 Walk the user through standing up their own `buzz-relay` with the Docker Compose stack in `deploy/compose/`, and debug it layer by layer when agents or clients misbehave. Every footgun in here was hit in a real setup; check them before inventing new theories.
 
-Guide, don't drive: give the user paste-ready commands and let them run anything that changes state. Verify results yourself with read-only checks (logs, rosters, queries).
+Choose execution mode from the user's request. In **guide-only** mode, provide commands for the user to run and perform only authorized read-only verification. When the user explicitly authorizes implementation, execute the scoped setup or repair with available tools and read back the exact changed target. Do not treat these examples as approval to download/install software, create persistence, restart services, rotate identities, or migrate/delete data. Clarify missing authority before those actions; do not silently leave authorized work as a command-only handoff.
+
+Before service changes, identify the exact host, Compose project, service and affected users. Check active work, request a maintenance window when needed, and restart only the approved target. Never use broad process kills or reset shared volumes as a diagnostic shortcut.
 
 ## The mental model
 
@@ -79,7 +81,7 @@ A healthy sequence in the harness log: `connected to relay` → `discovered N ch
 - **Git Bash mangles container paths**: `docker compose exec relay /usr/local/bin/buzz-admin ...` becomes `C:/Program Files/Git/usr/local/bin/...` and fails with "OCI runtime exec failed". Fix: `export MSYS_NO_PATHCONV=1` first, or run docker commands from PowerShell.
 - `$EDITOR .env` is a Unix-ism; PowerShell users should `notepad .env`.
 - A file named `.env` looks nameless in Explorer unless "File name extensions" is on.
-- If the app won't launch, check for hung instances: `Get-Process buzz-desktop, buzz-acp` — multiple Not-Responding `buzz-desktop` processes block new launches. Kill them all: `Get-Process buzz-desktop, buzz-acp -ErrorAction SilentlyContinue | Stop-Process -Force`.
+- If the app won't launch, check for hung instances: `Get-Process buzz-desktop, buzz-acp` — multiple Not-Responding `buzz-desktop` processes block new launches. Inspect process IDs, owners and active work; with approval stop only the confirmed hung instance by PID. Do not kill every desktop or agent process.
 
 ## Verification & inspection
 

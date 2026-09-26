@@ -30,7 +30,7 @@ Remote Hermes gateway
 
 The client PC does not SSH into the Hermes host. Both independently connect to the same Buzz relay, and Buzz Desktop may be offline while Hermes continues running.
 
-This skill executes the setup, not merely describes it. Continue until the CLI works, relay authorization succeeds, the gateway logs `buzz connected`, and one inbound plus outbound message has been verified.
+When the user authorizes implementation, execute only that scoped setup and verify it end-to-end. In guide-only or audit mode, inspect and explain without making changes. Instructions below are not authorization to install, restart, create persistence or send test messages.
 
 Authoritative docs change quickly. At the start of every run, load the `hermes-agent` skill and inspect:
 
@@ -51,6 +51,12 @@ Use when:
 - moving an existing native Buzz/Hermes gateway to Linux, macOS, Windows, or WSL.
 
 Do not use this native-gateway workflow when the user explicitly wants Buzz to own the runtime and show ACP activity. In that case use the official `buzz-acp` relay-bridge guide. Do not improvise an SSH-stdio bridge unless the user explicitly requests an experimental design.
+
+## Profile and maintenance scope
+
+Resolve the active `HERMES_HOME` before reading `.env`, config or logs; use its `logs/gateway.log`, not another profile's log. If missing, confirm the selected home rather than guessing. Use runtime `TMPDIR` or an explicitly selected private directory under that home's `cache/scratch` for temporary downloads/builds. Preserve durable evidence outside scratch.
+
+Before service mutation, identify the host, profile, service name/PID and active jobs. Every CLI example assumes the intended profile has been explicitly selected; use `hermes --profile <name> ...` for named-profile commands and verify the selected config path. Do not change the global default profile as a shortcut. Request approval for interruption, defer until a safe boundary when jobs are active, and touch only the approved profile's service. Read back service/profile identity, effective non-secret config and fresh logs afterward. Never restart all profiles, kill broad process groups, or assume a repair requires restart.
 
 ## Hard Security Rules
 
@@ -140,7 +146,7 @@ Install to a user path:
 - Linux/macOS/WSL: `~/.local/bin/buzz`
 - Windows: `%USERPROFILE%\.local\bin\buzz.exe`
 
-Use the absolute path in Hermes config so service PATH differences cannot break it. On macOS, rerun `hermes gateway install --force` after adding executables so launchd snapshots the current PATH.
+Use the absolute path in Hermes config so service PATH differences cannot break it. On macOS, inspect the selected service environment first; if it needs a PATH refresh, reinstall only that profile's service after the maintenance approval above.
 
 ### 3.3 Build the safe NIP-OA helper
 
@@ -193,7 +199,7 @@ BUZZ_CLI_PATH
 BUZZ_TRANSPORT
 ```
 
-Retain credential material such as `BUZZ_PRIVATE_KEY`, `BUZZ_AUTH_TAG`, and any documented API token. Before removal, show only variable names and redacted set/unset state; never print values. Restart and re-read effective config after migration.
+Retain credential material such as `BUZZ_PRIVATE_KEY`, `BUZZ_AUTH_TAG`, and any documented API token. Before removal, show only variable names and redacted set/unset state; never print values. If migration requires a restart, follow the profile-specific maintenance gate above, then re-read effective non-secret config.
 
 If the user explicitly wants community-wide invocation, explain that every community member who can address the agent may trigger tools, obtain approval, then set `allow_all_users: true`. Keep owner/admin command authorization separate.
 
@@ -245,6 +251,8 @@ Completion criterion: CLI authentication succeeds and visible channel UUIDs are 
 
 ## Phase 7: Install and Start the Gateway by OS
 
+The following are authorized-implementation templates, not automatic next steps. Apply the profile and maintenance gate above before install/start/reload, and do not start a second instance.
+
 ### Linux with systemd
 
 ```bash
@@ -269,7 +277,7 @@ hermes gateway start
 hermes gateway status
 ```
 
-This installs/reloads a launchd agent. Reinstall after PATH changes.
+This installs/reloads the selected profile's launchd agent. Reinstall for a necessary PATH change only under the approved maintenance scope.
 
 ### WSL2
 
@@ -321,7 +329,7 @@ Treat each new error as progress to the next layer:
 5. **Inbound works, outbound fails** — CLI path, media path, or exact subprocess environment.
 6. **Gateway appears stuck on another platform** — read `gateway.log`, not only journal/stderr; successful INFO-level connection messages may not appear in system journal. Do not disable an unrelated platform before checking the file log.
 
-After every repair: restart once, read the newest failure, and continue until the end-to-end criterion passes.
+After each repair, perform read-only verification first. Restart only when necessary and authorized for the identified profile at a safe boundary; then read the newest failure and recheck end-to-end delivery. Stop and report any remaining approval or verification blocker.
 
 ## Common Pitfalls
 
