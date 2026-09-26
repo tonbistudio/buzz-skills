@@ -11,6 +11,12 @@ metadata:
 
 Use this workflow when a user asks to post a local media file into the current Buzz conversation and normal `MEDIA:/path` delivery fails.
 
+## Profile and execution scope
+
+Resolve the active profile home from `HERMES_HOME` or the runtime's profile-aware home resolver before reading logs or credentials. If it is unavailable, confirm the selected profile; do not silently fall back to the default profile. Use only that home's `logs/gateway.log` and `.env`. Confirm the intended relay and channel against the current conversation before sending.
+
+Use the runtime-provided scratch directory (`TMPDIR` when configured), or an explicitly chosen private directory under the active profile's `cache/scratch`. Keep intermediates there, preserve originals, and move requested durable deliverables out before scratch cleanup. Sending is an external write: stay within the user's requested destination and content.
+
 ## Workflow
 
 1. **Verify the source file** exists and is readable. Use `ffprobe` for video metadata when relevant.
@@ -18,7 +24,7 @@ Use this workflow when a user asks to post a local media file into the current B
 2. **Find the current Buzz channel UUID** from the live gateway log rather than guessing:
 
    ```bash
-   # Search ~/.hermes/logs/gateway.log for the user's latest inbound Buzz message.
+   # Search <resolved-active-home>/logs/gateway.log for the latest inbound Buzz message.
    # The line contains: platform=buzz ... chat=<CHANNEL_UUID>
    ```
 
@@ -41,7 +47,7 @@ Use this workflow when a user asks to post a local media file into the current B
 
    env = os.environ.copy()
    env.update({
-       k: v for k, v in dotenv_values(os.path.expanduser("~/.hermes/.env")).items()
+       k: v for k, v in dotenv_values(os.path.join(os.environ["HERMES_HOME"], ".env")).items()
        if v is not None
    })
    result = subprocess.run(
@@ -92,16 +98,18 @@ Use this workflow when a user asks to post a local media file into the current B
 
    Upload the resulting MP4 or GIF through `buzz messages send --file`.
 
-6. **Verify success from real output.** Only report success when Buzz returns JSON containing:
+6. **Verify acceptance, then read back the exact message.** First require Buzz JSON containing:
 
    ```json
    {"accepted": true, "event_id": "..."}
    ```
 
+Retain the returned `event_id` and read back that exact event from the intended relay/channel with the installed CLI's documented read command (inspect `buzz messages --help` / `buzz messages get --help` for supported arguments). Check the attachment reference and caption. If readback is unavailable, report **accepted; readback unverified**, not delivered. Do not resend merely because readback is delayed: that can create duplicates.
+
 ## Pitfalls
 
 - Plain `MEDIA:/absolute/path.mp4` can route through Hermes' generic `send_video` fallback; Buzz may not implement native video delivery there.
-- Do not claim an attachment worked merely because the gateway accepted the assistant response. Check the Buzz CLI's `accepted` value and retain the `event_id` as verification.
+- Gateway response acceptance and relay send acceptance alone do not prove attachment delivery. Retain `event_id` and exact-target readback evidence.
 - Never print `BUZZ_PRIVATE_KEY` or other `.env` values.
-- Keep converted GIFs in `/tmp` unless the user requests durable copies; do not modify the source MP4.
+- Keep converted GIFs in the resolved scratch directory unless the user requests durable copies; do not modify the source MP4.
 - GIF conversion can increase file size. For long or high-resolution clips, lower `fps`, scale width, or color count before uploading.
